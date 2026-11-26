@@ -72,48 +72,71 @@ document.addEventListener('click', e => {
   history.pushState(null, '', a.hash);
 });
 
-// Homepage intro: type the name out, then let the rest of the page rise in.
+// Homepage name: the handwriting draws itself, stroke by stroke (styles in custom.scss).
+// drawName.play() plays it; drawName.finish() shows it whole at once.
+const drawName = (() => {
+  const el = document.querySelector('.home-name');
+  if (!el) return { play: () => {}, finish: () => {}, total: 0 };
+  const paths = el.querySelectorAll('path');
+  const total = Math.max(0, ...[...paths].map(p =>
+    parseFloat(p.style.getPropertyValue('--t')) + parseFloat(p.style.getPropertyValue('--d'))));
+  let timer;
+  const finish = () => { clearTimeout(timer); el.classList.remove('is-drawing'); };
+  const play = () => {
+    finish();
+    void el.offsetWidth; // restart the animations
+    el.classList.add('is-drawing');
+    timer = setTimeout(finish, total + 100);
+  };
+  return { play, finish, total };
+})();
+
+// Note above the homepage name, "my handwriting :)" (styles in custom.scss). It shows
+// while the mouse rests on the name, and once by itself after the intro draws it.
+const nameNote = (() => {
+  const el = document.querySelector('.home-name');
+  if (!el) return { flash: () => {} };
+  const note = document.createElement('p');
+  note.className = 'name-note';
+  note.setAttribute('aria-hidden', 'true'); // decoration; the heading's label already names me
+  note.innerHTML = '<span class="name-note-tail"><svg viewBox="0 0 44 34">' +
+    '<path d="M42 9 C 28 4, 12 8, 7 28 M 2 21 L 7 30 L 13 23"/></svg></span>my handwriting :)';
+  el.append(note);
+  let hovering = false, flashing = false, timer;
+  const update = () => note.classList.toggle('is-shown', hovering || flashing);
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { hovering = true; update(); } });
+  el.addEventListener('pointerleave', () => { hovering = false; update(); });
+  // Show it after `delay` ms for `ms` ms
+  const flash = (delay, ms = 4000) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      flashing = true; update();
+      timer = setTimeout(() => { flashing = false; update(); }, ms);
+    }, delay);
+  };
+  return { flash };
+})();
+
+// Homepage intro (first visit of the session): draw the name, hold the rest of the page
+// only until the first word is down, then let it rise in while the name finishes.
+// Scrolling, clicking, or a key press ends it at once. When the name is done, the
+// note above it shows for a few seconds.
 (() => {
   const root = document.documentElement;
   if (!root.classList.contains('intro')) return;
   const el = document.querySelector('.home-name');
   if (!el) { root.classList.remove('intro'); return; }
   try { sessionStorage.setItem('intro-seen', '1'); } catch (e) {}
-  const original = el.innerHTML;
-  const chars = [];
-  el.childNodes.forEach(n => {
-    if (n.nodeType === 3) chars.push(...n.textContent);
-    else if (n.nodeName === 'BR') chars.push('\n');
-  });
-  // Measure and type only once the cursive name font is in, so the height and letters match.
-  const ready = document.fonts?.load ? document.fonts.load('1em "Cedarville Cursive"') : Promise.resolve();
-  const begin = () => {
-    el.style.minHeight = el.getBoundingClientRect().height + 'px';
-    el.setAttribute('aria-label', el.textContent);
-    const typed = document.createElement('span');
-    typed.setAttribute('aria-hidden', 'true');
-    const caret = document.createElement('span');
-    caret.className = 'type-caret';
-    caret.setAttribute('aria-hidden', 'true');
-    el.replaceChildren(typed, caret);
-    el.style.visibility = 'visible';
-    let i = 0;
-    const finish = () => {
-      el.style.animation = 'none'; // already on screen; don't replay the entrance
-      el.innerHTML = original;
-      el.removeAttribute('aria-label');
-      el.style.minHeight = '';
-      root.classList.remove('intro');
-    };
-    const step = () => {
-      if (i >= chars.length) { setTimeout(finish, 260); return; }
-      const c = chars[i++];
-      if (c === '\n') typed.appendChild(document.createElement('br')); else typed.append(c);
-      setTimeout(step, c === ' ' ? 18 : 32);
-    };
-    setTimeout(step, 420);
-  };
-  Promise.race([ready, new Promise(r => setTimeout(r, 1200))]).catch(() => {}).then(begin);
+  el.style.animation = 'none'; // the name has its own entrance; don't also fade it in
+  const release = () => root.classList.remove('intro');
+  const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+  const stopListening = () => events.forEach(e => removeEventListener(e, skip, true));
+  const skip = () => { drawName.finish(); release(); stopListening(); };
+  events.forEach(e => addEventListener(e, skip, { capture: true, passive: true }));
+  drawName.play();
+  setTimeout(stopListening, drawName.total + 100);
+  setTimeout(release, Math.max(500, parseFloat(el.dataset.hold) || 0));
+  nameNote.flash(drawName.total + 250);
 })();
 // Homepage photo: click to flip it over and back. The handwritten note changes each
 // time the back comes up, four versions in all; the last one stays (per page load).

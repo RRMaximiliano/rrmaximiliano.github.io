@@ -12,8 +12,9 @@ metadata-files:
 
 ::: {.home-side}
 
+{{< include html/_home-name.md >}}
+
 ```{=html}
-<div class="home-name" role="heading" aria-level="1">Rony Rodrigo<br>Maximiliano<br>Rodríguez-Ramírez</div>
 <div class="home-affil">Harvard University</div>
 <div class="home-where">Cambridge, MA · <span class="home-where-time">America/New_York</span></div>
 <div class="home-photo-wrap">
