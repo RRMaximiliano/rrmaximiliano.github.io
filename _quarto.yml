@@ -24,6 +24,7 @@ resources:
   - apple-touch-icon.png
   - brand/sacuanjoche-line.svg
   - about.html
+  - google868d33b502bba2d5.html   # Google Search Console verification: keep it, or the site loses its verified status
 
 website:
   draft-mode: gone

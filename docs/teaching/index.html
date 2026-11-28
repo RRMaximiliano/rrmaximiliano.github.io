@@ -44,9 +44,9 @@ ul.task-list li input[type="checkbox"] {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-82ae440819af363b2f6c858782de6416.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-11e2682a32047282d8febad484fdec36.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-03282c735076f8d371994d402b06ae76.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-11e2682a32047282d8febad484fdec36.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-6f945cf63b6b3053b037a17fa7b8ae1a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-ba302104510e24b7bb589f9cdd62e135.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-6f945cf63b6b3053b037a17fa7b8ae1a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "language": {
     "search-no-results-text": "No results",
@@ -248,14 +248,29 @@ ul.task-list li input[type="checkbox"] {
 // Loads only on the live site, so local previews and other addresses never send data. A page
 // prepared in the background (speculation rules, below) counts only once it is actually opened.
 // Page views, scrolls, outbound clicks and file downloads come from GA's enhanced measurement;
-// no other analytics code belongs on the site. This is the one tag: don't add Quarto's
-// google-analytics option too, or every view counts twice.
+// the site's own events (contact form, office-hours bookings, install lines) go through
+// window.siteTrack (html/site.html and office-hours/booking.js). This is the one tag: don't add
+// Quarto's google-analytics option too, or every view counts twice.
+//   ?notrack  stops this browser from being counted (saved); ?track counts it again.
+//   Consent: no ad features anywhere. In the EEA, the UK and Switzerland analytics cookies wait
+//   for "ok" on the notice (html/site.html); until then GA gets cookieless pings only.
 (() => {
+  window.siteTrack = () => {};   // stays a no-op wherever GA is off
   if (location.hostname !== 'www.rrmaximiliano.com' && location.hostname !== 'rrmaximiliano.com') return;
+  const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+  const q = new URLSearchParams(location.search);
+  if (q.has('notrack')) put('ga-optout', '1');
+  if (q.has('track')) { put('ga-optout', null); put('ga-consent', null); }
+  if (get('ga-optout') === '1') return;
   const id = 'G-5NH3LXQSF0';
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function () { dataLayer.push(arguments); };
+  gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
+  gtag('consent', 'default', { analytics_storage: 'denied', region: ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IS', 'IE', 'IT', 'LV', 'LI', 'LT', 'LU', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'GB', 'CH'] });
+  if (get('ga-consent') === 'granted') gtag('consent', 'update', { analytics_storage: 'granted' });
+  window.siteTrack = (name, params) => gtag('event', name, params || {});
   const start = () => {
-    window.dataLayer = window.dataLayer || [];
-    window.gtag = function () { dataLayer.push(arguments); };
     gtag('js', new Date());
     gtag('config', id);
     const s = document.createElement('script');
@@ -1656,6 +1671,7 @@ document.addEventListener('copy', e => {
       thanks.setAttribute('role', 'status');
       thanks.textContent = "Thanks! Your message is on its way. I'll reply faster than Reviewer 2.";
       form.replaceWith(thanks);
+      siteTrack('contact_form_submit');   // key event in GA; nothing from the form is sent
     } catch (err) {
       if (button) button.disabled = false;
       form.submit();
@@ -1800,9 +1816,39 @@ window.siteAppearance = (() => {
     const btn = e.target.closest('.proj-install');
     if (!btn) return;
     const text = btn.dataset.copy;
+    const name = btn.closest('.proj')?.querySelector('.proj-title')?.firstChild?.textContent.trim() || '';
+    siteTrack('copy_install', { package: name });
     const done = () => siteToast('Copied. Paste it into ' + (/^net install/.test(text) ? 'Stata.' : 'R.'));
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => {});
   });
+})();
+
+// Analytics notice (live site only, until the visitor chooses; ?analytics-notice shows it
+// anywhere for a look). "ok" lets GA use cookies, which in the EEA, the UK and Switzerland it
+// waits for; "no thanks" stops this browser from being counted at all. See html/head.html.
+(() => {
+  const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const live = /(^|\.)rrmaximiliano\.com$/.test(location.hostname);
+  const preview = new URLSearchParams(location.search).has('analytics-notice');
+  if (!preview && (!live || get('ga-consent') || get('ga-optout') === '1')) return;
+  const box = document.createElement('div');
+  box.className = 'ga-notice';
+  box.setAttribute('role', 'region');
+  box.setAttribute('aria-label', 'Analytics notice');
+  box.innerHTML = '<span>This site counts visits with Google Analytics.</span>' +
+    '<button type="button" data-v="granted">ok</button><button type="button" data-v="denied">no thanks</button>';
+  box.addEventListener('click', e => {
+    const v = e.target.closest('button')?.dataset.v;
+    if (!v) return;
+    put('ga-consent', v);
+    if (v === 'denied') put('ga-optout', '1');
+    if (window.gtag) gtag('consent', 'update', { analytics_storage: v });
+    box.classList.remove('is-on');
+    setTimeout(() => box.remove(), 300);
+  });
+  const show = () => { document.body.append(box); requestAnimationFrame(() => box.classList.add('is-on')); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
 })();
 
 // Homepage: the time in Cambridge, next to the location ("Cambridge, MA · 3:12 p.m."),

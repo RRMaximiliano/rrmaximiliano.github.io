@@ -659,6 +659,7 @@ document.addEventListener('copy', e => {
       thanks.setAttribute('role', 'status');
       thanks.textContent = "Thanks! Your message is on its way. I'll reply faster than Reviewer 2.";
       form.replaceWith(thanks);
+      siteTrack('contact_form_submit');   // key event in GA; nothing from the form is sent
     } catch (err) {
       if (button) button.disabled = false;
       form.submit();
@@ -803,9 +804,39 @@ window.siteAppearance = (() => {
     const btn = e.target.closest('.proj-install');
     if (!btn) return;
     const text = btn.dataset.copy;
+    const name = btn.closest('.proj')?.querySelector('.proj-title')?.firstChild?.textContent.trim() || '';
+    siteTrack('copy_install', { package: name });
     const done = () => siteToast('Copied. Paste it into ' + (/^net install/.test(text) ? 'Stata.' : 'R.'));
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => {});
   });
+})();
+
+// Analytics notice (live site only, until the visitor chooses; ?analytics-notice shows it
+// anywhere for a look). "ok" lets GA use cookies, which in the EEA, the UK and Switzerland it
+// waits for; "no thanks" stops this browser from being counted at all. See html/head.html.
+(() => {
+  const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const live = /(^|\.)rrmaximiliano\.com$/.test(location.hostname);
+  const preview = new URLSearchParams(location.search).has('analytics-notice');
+  if (!preview && (!live || get('ga-consent') || get('ga-optout') === '1')) return;
+  const box = document.createElement('div');
+  box.className = 'ga-notice';
+  box.setAttribute('role', 'region');
+  box.setAttribute('aria-label', 'Analytics notice');
+  box.innerHTML = '<span>This site counts visits with Google Analytics.</span>' +
+    '<button type="button" data-v="granted">ok</button><button type="button" data-v="denied">no thanks</button>';
+  box.addEventListener('click', e => {
+    const v = e.target.closest('button')?.dataset.v;
+    if (!v) return;
+    put('ga-consent', v);
+    if (v === 'denied') put('ga-optout', '1');
+    if (window.gtag) gtag('consent', 'update', { analytics_storage: v });
+    box.classList.remove('is-on');
+    setTimeout(() => box.remove(), 300);
+  });
+  const show = () => { document.body.append(box); requestAnimationFrame(() => box.classList.add('is-on')); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
 })();
 
 // Homepage: the time in Cambridge, next to the location ("Cambridge, MA · 3:12 p.m."),

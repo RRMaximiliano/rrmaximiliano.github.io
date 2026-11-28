@@ -106,6 +106,14 @@
         });
         Cal.ns[ns]("ui", calUi(siteTheme()));
         calNamespaces.push(ns);
+        // A finished booking is a key event in GA: only which course and option, nothing the
+        // student typed (html/head.html defines siteTrack; it does nothing off the live site).
+        Cal.ns[ns]("on", {
+          action: "bookingSuccessful",
+          callback: () => window.siteTrack && window.siteTrack("book_office_hours", {
+            course: location.pathname.split("/").filter(Boolean).pop() || "", option: s.id
+          })
+        });
       } else {
         // Google's booking page accepts ?gv=true to render the embeddable view.
         const u = s.google;
