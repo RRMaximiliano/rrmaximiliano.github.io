@@ -28,6 +28,7 @@ resources:
 website:
   draft-mode: gone
   search: false
+  # Google Analytics is loaded from html/head.html (live site only), not with google-analytics: here.
   page-navigation: true
   site-url: "https://www.rrmaximiliano.com/"
   # Link previews (Slack, X, email): photo, title and this summary

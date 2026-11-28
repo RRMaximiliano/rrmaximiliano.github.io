@@ -105,6 +105,30 @@ ul.task-list li input[type="checkbox"] {
 })();
 </script>
 <script>
+// Google Analytics 4: property "RRMaximiliano - GA4" (362609707), stream rrmaximiliano.com.
+// Loads only on the live site, so local previews and other addresses never send data. A page
+// prepared in the background (speculation rules, below) counts only once it is actually opened.
+// Page views, scrolls, outbound clicks and file downloads come from GA's enhanced measurement;
+// no other analytics code belongs on the site. This is the one tag: don't add Quarto's
+// google-analytics option too, or every view counts twice.
+(() => {
+  if (location.hostname !== 'www.rrmaximiliano.com' && location.hostname !== 'rrmaximiliano.com') return;
+  const id = 'G-5NH3LXQSF0';
+  const start = () => {
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { dataLayer.push(arguments); };
+    gtag('js', new Date());
+    gtag('config', id);
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+    document.head.appendChild(s);
+  };
+  if (document.prerendering) document.addEventListener('prerenderingchange', start, { once: true });
+  else start();
+})();
+</script>
+<script>
 // Appearance saved from the footer control (html/site.html): the paper theme and the grain
 // strength. Applied here, before anything draws, so the page never flashes the default.
 (() => {
