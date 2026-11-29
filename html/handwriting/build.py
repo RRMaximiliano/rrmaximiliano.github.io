@@ -9,7 +9,8 @@ Output: one <path> per stroke in writing order, stroke="currentColor" (so it fol
 --ink in light, dark, and paper), coordinates scaled so the viewBox is 290 units wide
 (the homepage column), and per-stroke --t (start) and --d (duration) for the draw-in
 in html/custom.scss. The numbers below are for this name.pdf; a new export needs its
-strokes listed again (print them with sample() from strokes.py) and these redone.
+strokes listed again (number them on a drawing with sample() from strokes.py) and
+these redone. Strokes are numbered in the PDF's order, which is the order drawn.
 """
 import math
 import re
@@ -25,11 +26,19 @@ from strokes import centerline, filled, sample, strokes  # noqa: E402
 OUT = HERE.parent / "_home-name.md"
 NAME = "Rony Rodrigo Maximiliano Rodríguez-Ramírez"
 
-STROKES = 31  # in name.pdf; a new export needs the numbers below redone
+STROKES = 29  # in name.pdf; a new export needs the numbers below redone
 DROP = set()  # stray taps to leave out, if any
-LINES = [range(0, 8), range(8, 17), range(17, 31)]  # Rony Rodrigo / Maximiliano / Rodríguez-Ramírez
+# Reading order. Three R's, the i-dots and the accent of Rodríguez were drawn after
+# the rest; each R goes back to the start of its word, dots and accents follow theirs.
+ORDER = [0, 1,                                  # Rony
+         2, 3, 4, 23,                           # Rodrigo (23: the i-dot)
+         5, 6, 7, 8, 9, 10, 11, 26, 25, 24,     # Maximiliano (26, 25, 24: i-dots)
+         27, 12, 13, 14, 15, 17,                # Rodríguez (27: the R, 17: the accent)
+         16,                                    # hyphen
+         28, 18, 19, 20, 21, 22]                # Ramírez (28: the R)
+LINES = [ORDER[:6], ORDER[6:16], ORDER[16:]]    # Rony Rodrigo / Maximiliano / Rodríguez-Ramírez
 TILT = [0.0, 0.0, 0.0]  # degrees each line rose to the right as written; rotated level (this one is level)
-BREAKS = {2: "w", 7: "l", 16: "l", 23: "w", 24: "w"}  # pen lifts after: Rony, line 1, line 2, Rodríguez, hyphen
+BREAKS = {1: "w", 23: "l", 24: "l", 17: "w", 16: "w"}  # pen lifts after: Rony, line 1, line 2, Rodríguez, hyphen
 
 # Draw-in timing: a steady pen speed so the ink takes INK_MS in all, a floor for dots
 # and accents, and pauses where the pen lifts (within a word, between words, lines).
@@ -37,7 +46,7 @@ BREAKS = {2: "w", 7: "l", 16: "l", 23: "w", 24: "w"}  # pen lifts after: Rony, l
 # ends the first word: the homepage intro holds the rest of the page until then.
 INK_MS, FLOOR = 1300, 30
 PAUSE = {None: 20, "w": 90, "l": 140}
-HOLD_AFTER = 2  # Rony
+HOLD_AFTER = 1  # Rony
 
 XY = re.compile(r"(-?[\d.]+) (-?[\d.]+)")
 
@@ -57,16 +66,15 @@ with tempfile.TemporaryDirectory() as tmp:
     S = strokes(svg)
     F = filled(svg)
 assert len(S) == STROKES, f"expected {STROKES} strokes in name.pdf, got {len(S)}; redo the numbers above"
+assert sorted(ORDER + sorted(DROP)) == list(range(STROKES)), "ORDER and DROP must cover every stroke once"
 
-# The y of Rony: GoodNotes saved part of it as a filled outline in five pieces, and
-# stroke 2 skips over them (a move from the top of the arm to the foot of the loop).
-# Pieces 0-2 are the downstroke, top to bottom; 3 is the tail coming back up through
-# the stem after the loop, and 4 the flick at its end. Trace each piece's centerline
-# and join them in that order, so the y draws as one stroke.
-SPLICE, DOWN, UP = 2, [0, 1, 2], [3, 4]
-assert len(F) == 1 and len(F[0]) == 5, "expected one filled shape in 5 pieces (the y of Rony)"
-d, _ = S[SPLICE]
-head, tail = d[:d.index("M", 1)], d[d.index("M", 1) + 1:]
+# GoodNotes sometimes saves part of a stroke as a filled outline in pieces, and the
+# stroke skips over it (a move inside the path). FILLED = (stroke, pieces before the
+# move's target, pieces after the stroke's end) traces each piece's centerline and
+# joins them in, so the letter draws as one stroke. (An earlier export needed
+# (2, [0, 1, 2], [3, 4]) for the y of Rony: down the stem, then back up and the flick.)
+FILLED = None
+assert bool(F) == bool(FILLED), f"name.pdf has {len(F)} filled shapes; set FILLED to match"
 
 def chain(start, pieces):
     """Centerlines of the pieces, each turned to begin at the end nearest the pen."""
@@ -78,12 +86,16 @@ def chain(start, pieces):
         out += c; pen = c[-1]
     return out
 
-pt = lambda s: tuple(map(float, s))
-down = chain(pt(XY.findall(head)[-1]), DOWN)
-up = chain(pt(XY.findall(tail)[-1]), UP)
-L = lambda pts: "".join(f"L{x:.2f} {y:.2f} " for x, y in pts)
-d = head + L(down) + "L" + tail.rstrip() + " " + L(up).rstrip()
-S[SPLICE] = (d, [pt(q) for q in XY.findall(d)])
+if FILLED:
+    SPLICE, DOWN, UP = FILLED
+    d, _ = S[SPLICE]
+    head, tail = d[:d.index("M", 1)], d[d.index("M", 1) + 1:]
+    pt = lambda s: tuple(map(float, s))
+    down = chain(pt(XY.findall(head)[-1]), DOWN)
+    up = chain(pt(XY.findall(tail)[-1]), UP)
+    L = lambda pts: "".join(f"L{x:.2f} {y:.2f} " for x, y in pts)
+    d = head + L(down) + "L" + tail.rstrip() + " " + L(up).rstrip()
+    S[SPLICE] = (d, [pt(q) for q in XY.findall(d)])
 
 # Level each line: rotate it about its own center, so letters keep their shape and slant.
 ds = {}
@@ -117,7 +129,7 @@ h = (max(p[1] for p in pts) - y0) * k + 2 * pad
 
 speed = sum(length(d) for d in ds.values()) / INK_MS
 t, rows = 0.0, []
-for i in sorted(ds):
+for i in (i for i in ORDER if i in ds):
     dur = max(FLOOR, length(ds[i]) / speed)
     rows.append(f'<path pathLength="1" style="--t:{t:.0f}ms;--d:{dur:.0f}ms" d="{ds[i]}"/>')
     end = t + dur
