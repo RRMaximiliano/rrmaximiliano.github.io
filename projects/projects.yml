@@ -127,15 +127,18 @@
   repo: "https://github.com/RRMaximiliano/international-students"
 
 - title: "awf"
-  years: "2023"
-  types: [stata]
-  kind: "Stata command"
-  status: "alpha"
+  years: "2023 — 2026"
+  types: [stata, r]
+  kind: "Stata command · R package"
   description: >-
-    A Stata implementation of the distribution-sensitive index of welfare, poverty, and
-    inequality proposed by Kraay et al. (2023).
+    Stata command and R package for the distribution-sensitive welfare, poverty, and
+    inequality indices of Kraay et al. (2023), including the World Bank's prosperity gap,
+    with survey-design standard errors.
+  live: "https://www.rrmaximiliano.com/awf/"
   repo: "https://github.com/RRMaximiliano/awf"
+  release: "https://github.com/RRMaximiliano/awf/releases"
   install: 'net install awf, from("https://raw.githubusercontent.com/rrmaximiliano/awf/main") replace'
+  # R: pak::pak("rrmaximiliano/awf/r") (the page shows one install line; the package site has both)
 
 - title: "Canasta Básica de Nicaragua"
   years: "2022 — ongoing"
